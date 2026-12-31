@@ -26,7 +26,7 @@ public class ImportAudit {
     protected ImportAudit() {
     }
 
-    public ImportAudit(String batchRef, int rowCount, String status, LocalDateTime at) {
+    private ImportAudit(String batchRef, int rowCount, String status, LocalDateTime at) {
         this.batchRef = batchRef;
         this.rowCount = rowCount;
         this.status = status;
