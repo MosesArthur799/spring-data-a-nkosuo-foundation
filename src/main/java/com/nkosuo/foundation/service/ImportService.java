@@ -29,7 +29,7 @@ public class ImportService {
 
     // Import a batch of donations. We must always have an audit record of every attempt,
     // even one that fails.
-    @Transactional
+    @Transactional(rollbackFor = ImportException.class)
     public void importBatch(String batchRef, List<ImportRow> rows) throws ImportException {
         audits.save(new ImportAudit(batchRef, rows.size(), "STARTED", LocalDateTime.now()));
 
