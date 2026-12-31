@@ -1,8 +1,11 @@
 package com.nkosuo.foundation.repository;
 
 import com.nkosuo.foundation.dto.DonorTotal;
+import com.nkosuo.foundation.dto.DonorView;
 import com.nkosuo.foundation.model.Donor;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -18,4 +21,12 @@ public interface DonorRepository extends JpaRepository<Donor, Long> {
             order by donor.id
             """)
     List<DonorTotal> findDonorTotals();
+
+    @Query(value = """
+            select new com.nkosuo.foundation.dto.DonorView(
+                donor.id, donor.name, size(donor.donations))
+            from Donor donor
+            """,
+            countQuery = "select count(donor) from Donor donor")
+    Page<DonorView> findDonorViews(Pageable pageable);
 }
