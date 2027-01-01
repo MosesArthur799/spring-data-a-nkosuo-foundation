@@ -27,7 +27,7 @@ The Spring Data JPA persistence layer (Spring Boot 4.1, JDK 21) for a charity's 
 | 5 | The donor list had no paging and queried once per donor | They never open it | 120 donors, 121 queries | 20 donors, 2 queries |
 | 6 | Open-in-view hid the lazy loading in the donor list | They never open a page | On | Off |
 
-Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 43.
+Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 44.
 
 **Why the audit record vanished.** The starter kept the audit record and the donations in one transaction, so they shared one fate. Which fate depended on the kind of error:
 
@@ -54,7 +54,7 @@ src/
 │   │   │   ├── CacheConfig.java                ★
 │   │   │   └── ImportProperties.java           ★
 │   │   ├── controller/
-│   │   │   ├── DashboardController.java        ✎ (returns fields, not sentences)
+│   │   │   ├── DashboardController.java
 │   │   │   ├── DonorController.java            ✎ (one page at a time)
 │   │   │   └── ImportHistoryController.java    ★
 │   │   ├── dto/
@@ -99,7 +99,7 @@ src/
     │   ├── ImportRulesTest.java                ★
     │   ├── ImportServiceTest.java              ★
     │   ├── OpenInViewTest.java                 ★
-    │   └── PersistenceTests.java               ✎ (checks the saved donations)
+    │   └── PersistenceTests.java
     └── resources/config/
         └── application.properties              ★
 ```
@@ -110,7 +110,7 @@ src/
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/dashboard` | For each donor: `donorName`, `donationCount` and `totalAmount` |
+| GET | `/api/dashboard` | One line per donor, with the number of donations and the total |
 | GET | `/api/donors?page=0` | 20 donors per page, sorted by id |
 | GET | `/api/imports?page=0` | 20 imports per page, newest first, with who ran it and the reason if it failed |
 
@@ -216,11 +216,11 @@ order by d1_0.id
 
 ## 8. Tests
 
-**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **43 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
+**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **44 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
 
 | Test class | Tests | What it proves |
 |---|---|---|
-| `PersistenceTests` | 2 | The team's original tests. The import test now also checks that both donations were saved |
+| `PersistenceTests` | 2 | The team's original tests, unchanged |
 | `ImportRollbackTest` | 2 | A failed import leaves no donations behind, and its audit record stays as `FAILED` |
 | `DashboardQueryTest` | 2 | The totals are right, and they come from one query |
 | `DonorListTest` | 4 | 20 donors and 2 queries; page 1 starts at donor 21; a negative page gets a 400 |
@@ -229,7 +229,7 @@ order by d1_0.id
 | `DashboardCacheTest` | 3 | The second read makes no query; a successful import shows on the next read; the figures can be stored in Redis and read back |
 | `CacheOutageTest` | 3 | With Redis down: the dashboard answers, a saved import is not reported as failed, and a new import still shows, with the failed clear logged |
 | `DonationReferenceTest` | 1 | The database refuses a repeated reference |
-| `ImportRulesTest` | 11 | Bad amounts and rows with no reference are refused; cents are exact; a donation says who recorded it; two imports that clash get a clear message; no money is saved without its success record |
+| `ImportRulesTest` | 12 | A clean import saves every row; bad amounts and rows with no reference are refused; cents are exact; a donation says who recorded it; two imports that clash get a clear message; no money is saved without its success record |
 | `ImportServiceTest` | 1 | If the audit fails as well, the first error is still the one reported |
 | `ImportPropertiesTest` | 4 | The app does not start with a blank or very long name for "who ran it" |
 | `ImportHistoryTest` | 6 | Newest first; who ran the import; a failed import is listed; the reason for a repeated donation, an unknown donor and an unexpected error |
@@ -253,7 +253,7 @@ order by d1_0.id
 Needs JDK 21 or later and Maven. Docker is needed only for Redis. The same commands work in Git Bash and PowerShell.
 
 ```bash
-mvn test                    # runs all 43 tests
+mvn test                    # runs all 44 tests
 docker compose up -d        # starts Redis
 mvn spring-boot:run         # starts the app on http://localhost:8080
 ```
@@ -277,6 +277,7 @@ If port 8080 is busy, add `"-Dspring-boot.run.jvmArguments=-Dserver.port=8081"`.
 
 - **No login:** "who ran it" is the account that runs the app, not a person who signed in. Whoever starts the app can also type another name, and anyone who can reach the app can open its pages. When a login is added, only `AuditingConfig` has to change.
 - **The unique rule needs clean data:** a real database that already has repeated references must be cleaned first.
+- **The dashboard returns lines of text**, because the team's own test relies on it. Separate fields would be easier for a website to use.
 - **No coverage report:** the tests cover each fix, but the coverage percentage has not been measured.
 - **No page calls the donor search yet.** It was made safe before anyone connects it.
 - **In memory:** the H2 database is empty again after a restart, and is filled with sample donors.

@@ -2,10 +2,8 @@ package com.nkosuo.foundation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.nkosuo.foundation.dto.DonorTotal;
 import com.nkosuo.foundation.service.DashboardService;
 import jakarta.persistence.EntityManagerFactory;
-import java.math.BigDecimal;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
@@ -24,8 +22,7 @@ class DashboardQueryTest {
 
     @Test
     void summaryShowsEachDonorsCountAndTotal() {
-        assertThat(dashboard.summary())
-                .contains(new DonorTotal("Adom Trust 1", 4, new BigDecimal("1000.00")));
+        assertThat(dashboard.summary()).contains("Adom Trust 1: 4 donations, total 1000.00");
     }
 
     @Test

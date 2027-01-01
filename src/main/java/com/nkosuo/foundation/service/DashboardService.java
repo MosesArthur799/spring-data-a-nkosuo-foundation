@@ -18,9 +18,17 @@ public class DashboardService {
         this.donors = donors;
     }
 
+    // Lines of text, because the team's test and the dashboard page already rely on them.
     @Cacheable(DASHBOARD_CACHE)
     @Transactional(readOnly = true)
-    public List<DonorTotal> summary() {
-        return donors.findDonorTotals();
+    public List<String> summary() {
+        return donors.findDonorTotals().stream()
+                .map(this::formatDonorTotal)
+                .toList();
+    }
+
+    private String formatDonorTotal(DonorTotal donor) {
+        return donor.donorName() + ": " + donor.donationCount()
+                + " donations, total " + donor.totalAmount();
     }
 }

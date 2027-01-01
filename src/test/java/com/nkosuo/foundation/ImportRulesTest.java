@@ -74,6 +74,17 @@ class ImportRulesTest {
     }
 
     @Test
+    void cleanImportSavesEveryRow() throws ImportException {
+        long donationsBefore = donations.count();
+
+        importer.importBatch("RULES-CLEAN", List.of(
+                new ImportRow(DONOR_ID, 10, "RULES-5"),
+                new ImportRow(DONOR_ID, 20, "RULES-6")));
+
+        assertThat(donations.count()).isEqualTo(donationsBefore + 2);
+    }
+
+    @Test
     void centsAreKeptExactly() throws ImportException {
         importRow("RULES-CENTS", new BigDecimal("10.10"), "RULES-2");
 
