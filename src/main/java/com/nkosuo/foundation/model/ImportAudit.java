@@ -53,7 +53,15 @@ public class ImportAudit {
         return batchRef;
     }
 
+    public int getRowCount() {
+        return rowCount;
+    }
+
     public String getStatus() {
         return status;
+    }
+
+    public LocalDateTime getStartedAt() {
+        return at;
     }
 }
