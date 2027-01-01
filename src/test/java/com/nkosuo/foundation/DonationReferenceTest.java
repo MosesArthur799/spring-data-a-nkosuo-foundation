@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.nkosuo.foundation.model.Donation;
 import com.nkosuo.foundation.repository.DonationRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +25,8 @@ class DonationReferenceTest {
 
     @Test
     void databaseRefusesARepeatedReference() {
-        Donation repeated = new Donation(200, ALREADY_IMPORTED_REFERENCE, LocalDate.now());
+        Donation repeated = new Donation(
+                BigDecimal.valueOf(200), ALREADY_IMPORTED_REFERENCE, LocalDate.now());
 
         assertThatThrownBy(() -> donations.saveAndFlush(repeated))
                 .isInstanceOf(DataIntegrityViolationException.class);

@@ -2,7 +2,6 @@ package com.nkosuo.foundation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.nkosuo.foundation.dto.DonorView;
 import com.nkosuo.foundation.service.SearchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,9 +27,11 @@ class DonorSearchTest {
         assertThat(search.searchByName(SQL_TYPED_INTO_THE_SEARCH)).isEmpty();
     }
 
-    // DonorView has no email or notes, so private details cannot leave through the search.
+    // A record prints every field it has, so a private field added later would show up here.
     @Test
     void searchResultsLeaveOutPrivateDetails() {
-        assertThat(search.searchByName(NAME)).hasOnlyElementsOfType(DonorView.class);
+        assertThat(search.searchByName(NAME).toString())
+                .contains(NAME)
+                .doesNotContain("@example.com", "Prefers to give anonymously");
     }
 }

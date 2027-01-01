@@ -1,4 +1,6 @@
 package com.nkosuo.foundation.dto;
 
-public record DonorTotal(String donorName, long donationCount, double totalAmount) {
+import java.math.BigDecimal;
+
+public record DonorTotal(String donorName, long donationCount, BigDecimal totalAmount) {
 }

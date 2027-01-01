@@ -22,7 +22,7 @@ class DashboardQueryTest {
 
     @Test
     void summaryShowsEachDonorsCountAndTotal() {
-        assertThat(dashboard.summary()).contains("Adom Trust 1: 4 donations, total 1000.0");
+        assertThat(dashboard.summary()).contains("Adom Trust 1: 4 donations, total 1000.00");
     }
 
     @Test

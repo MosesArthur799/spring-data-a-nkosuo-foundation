@@ -31,7 +31,7 @@ public class ImportService {
     public void importBatch(String batchRef, List<ImportRow> rows) throws ImportException {
         Long auditId = audits.recordStart(batchRef, rows.size());
         try {
-            donationBatches.saveAll(rows);
+            donationBatches.saveAll(auditId, rows);
         } catch (ImportException e) {
             LOG.warn("Import {} was rejected: {}", batchRef, e.getMessage());
             audits.recordFailure(auditId, e.getMessage());
@@ -41,6 +41,5 @@ public class ImportService {
             audits.recordFailure(auditId, UNEXPECTED_ERROR);
             throw e;
         }
-        audits.recordSuccess(auditId);
     }
 }

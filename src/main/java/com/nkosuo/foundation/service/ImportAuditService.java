@@ -6,9 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-// Always its own transaction, so the audit record survives when the import rolls back.
 @Service
-@Transactional(propagation = Propagation.REQUIRES_NEW)
 public class ImportAuditService {
 
     private final ImportAuditRepository audits;
@@ -17,14 +15,19 @@ public class ImportAuditService {
         this.audits = audits;
     }
 
+    // Its own transaction, so the audit record survives when the import rolls back.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Long recordStart(String batchRef, int rowCount) {
         return audits.save(ImportAudit.started(batchRef, rowCount)).getId();
     }
 
+    // Must join the donations' transaction, so money is never saved without its success record.
+    @Transactional(propagation = Propagation.MANDATORY)
     public void recordSuccess(Long auditId) {
         findAudit(auditId).markSucceeded();
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(Long auditId, String reason) {
         findAudit(auditId).markFailed(reason);
     }

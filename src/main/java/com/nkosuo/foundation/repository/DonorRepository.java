@@ -15,7 +15,7 @@ public interface DonorRepository extends JpaRepository<Donor, Long> {
     // Left join, so a donor who has not given yet still appears, with a total of 0.
     @Query("""
             select new com.nkosuo.foundation.dto.DonorTotal(
-                donor.name, count(donation), coalesce(sum(donation.amount), 0.0))
+                donor.name, count(donation), coalesce(sum(donation.amount), 0.00bd))
             from Donor donor
             left join donor.donations donation
             group by donor.id, donor.name

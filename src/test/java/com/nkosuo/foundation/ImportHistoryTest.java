@@ -18,8 +18,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 // Its own database, so the imported donations do not change what other tests count.
-@SpringBootTest(properties =
-    "spring.datasource.url=jdbc:h2:mem:import-history;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:import-history;DB_CLOSE_DELAY=-1",
+    "imports.run-by=Ama Mensah"
+})
 class ImportHistoryTest {
 
     private static final String IMPORTS_URL = "/api/imports";
@@ -78,6 +80,14 @@ class ImportHistoryTest {
                 .isInstanceOf(ImportException.class);
 
         expectNewestFailureReason("Row HISTORY-3 has an unknown donor: 9999");
+    }
+
+    @Test
+    void historyShowsWhoRanTheImport() throws Exception {
+        importOneRow("HISTORY-WHO", "HISTORY-5");
+
+        mockMvc.perform(get(IMPORTS_URL))
+                .andExpect(jsonPath("$.content[0].importedBy").value("Ama Mensah"));
     }
 
     // The technical message could show database details, so staff get a plain sentence.

@@ -9,6 +9,7 @@ public record ImportView(
         int rowCount,
         String status,
         LocalDateTime startedAt,
+        String importedBy,
         String failureReason) {
 
     public static ImportView from(ImportAudit audit) {
@@ -18,6 +19,7 @@ public record ImportView(
                 audit.getRowCount(),
                 audit.getStatus(),
                 audit.getStartedAt(),
+                audit.getImportedBy(),
                 audit.getFailureReason());
     }
 }

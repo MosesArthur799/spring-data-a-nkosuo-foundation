@@ -2,13 +2,17 @@ package com.nkosuo.foundation.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 // The audit record of every import attempt.
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 public class ImportAudit {
 
     private static final String STARTED = "STARTED";
@@ -23,7 +27,11 @@ public class ImportAudit {
     private String batchRef;
     private int rowCount;
     private String status;
-    private LocalDateTime at;
+    private LocalDateTime startedAt;
+
+    @CreatedBy
+    @Column(updatable = false)
+    private String importedBy;
 
     @Column(length = MAX_REASON_LENGTH)
     private String failureReason;
@@ -31,11 +39,11 @@ public class ImportAudit {
     protected ImportAudit() {
     }
 
-    private ImportAudit(String batchRef, int rowCount, String status, LocalDateTime at) {
+    private ImportAudit(String batchRef, int rowCount, String status, LocalDateTime startedAt) {
         this.batchRef = batchRef;
         this.rowCount = rowCount;
         this.status = status;
-        this.at = at;
+        this.startedAt = startedAt;
     }
 
     public static ImportAudit started(String batchRef, int rowCount) {
@@ -68,7 +76,11 @@ public class ImportAudit {
     }
 
     public LocalDateTime getStartedAt() {
-        return at;
+        return startedAt;
+    }
+
+    public String getImportedBy() {
+        return importedBy;
     }
 
     public String getFailureReason() {

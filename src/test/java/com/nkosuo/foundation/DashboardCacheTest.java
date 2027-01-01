@@ -50,6 +50,6 @@ class DashboardCacheTest {
 
         importer.importBatch("BATCH-GOOD", List.of(new ImportRow(DONOR_ID, 50, "CACHE-1")));
 
-        assertThat(dashboard.summary()).contains("Bediako Fund 1: 5 donations, total 1050.0");
+        assertThat(dashboard.summary()).contains("Bediako Fund 1: 5 donations, total 1050.00");
     }
 }

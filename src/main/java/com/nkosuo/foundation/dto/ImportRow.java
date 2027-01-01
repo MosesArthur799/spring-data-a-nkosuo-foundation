@@ -1,2 +1,10 @@
 package com.nkosuo.foundation.dto;
-public record ImportRow(Long donorId, double amount, String reference) {}
+
+import java.math.BigDecimal;
+
+public record ImportRow(Long donorId, BigDecimal amount, String reference) {
+
+    public ImportRow(Long donorId, long wholeAmount, String reference) {
+        this(donorId, BigDecimal.valueOf(wholeAmount), reference);
+    }
+}
