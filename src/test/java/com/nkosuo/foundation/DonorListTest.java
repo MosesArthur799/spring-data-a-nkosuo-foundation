@@ -24,6 +24,7 @@ class DonorListTest {
     private static final String DONORS_URL = "/api/donors";
     private static final int PAGE_SIZE = 20;
     private static final int PAGE_AND_COUNT_QUERIES = 2;
+    private static final int FIRST_ID_ON_SECOND_PAGE = PAGE_SIZE + 1;
 
     @Autowired
     private WebApplicationContext context;
@@ -53,5 +54,18 @@ class DonorListTest {
         mockMvc.perform(get(DONORS_URL)).andExpect(status().isOk());
 
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(PAGE_AND_COUNT_QUERIES);
+    }
+
+    @Test
+    void secondPageStartsWhereTheFirstPageEnds() throws Exception {
+        mockMvc.perform(get(DONORS_URL).param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(FIRST_ID_ON_SECOND_PAGE));
+    }
+
+    @Test
+    void negativePageNumberIsRejected() throws Exception {
+        mockMvc.perform(get(DONORS_URL).param("page", "-1"))
+                .andExpect(status().isBadRequest());
     }
 }
