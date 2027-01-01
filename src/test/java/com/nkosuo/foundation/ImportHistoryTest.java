@@ -24,6 +24,7 @@ class ImportHistoryTest {
 
     private static final String IMPORTS_URL = "/api/imports";
     private static final long DONOR_ID = 1L;
+    private static final long UNKNOWN_DONOR_ID = 9999L;
     private static final String ALREADY_IMPORTED_REFERENCE = "REF-1-2";
 
     @Autowired
@@ -59,6 +60,40 @@ class ImportHistoryTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].batchRef").value("HISTORY-BAD"))
                 .andExpect(jsonPath("$.content[0].status").value("FAILED"));
+    }
+
+    @Test
+    void repeatedDonationIsGivenAsTheReason() throws Exception {
+        assertThatThrownBy(() -> importOneRow("HISTORY-REPEAT", ALREADY_IMPORTED_REFERENCE))
+                .isInstanceOf(ImportException.class);
+
+        expectNewestFailureReason("Row REF-1-2 has already been imported");
+    }
+
+    @Test
+    void unknownDonorIsGivenAsTheReason() throws Exception {
+        List<ImportRow> rows = List.of(new ImportRow(UNKNOWN_DONOR_ID, 50, "HISTORY-3"));
+
+        assertThatThrownBy(() -> importer.importBatch("HISTORY-NO-DONOR", rows))
+                .isInstanceOf(ImportException.class);
+
+        expectNewestFailureReason("Row HISTORY-3 has an unknown donor: 9999");
+    }
+
+    // The technical message could show database details, so staff get a plain sentence.
+    @Test
+    void unexpectedErrorIsGivenAsAPlainReason() throws Exception {
+        List<ImportRow> rows = List.of(new ImportRow(null, 50, "HISTORY-4"));
+
+        assertThatThrownBy(() -> importer.importBatch("HISTORY-UNEXPECTED", rows))
+                .isInstanceOf(RuntimeException.class);
+
+        expectNewestFailureReason("Unexpected error. Ask support to check the application log.");
+    }
+
+    private void expectNewestFailureReason(String reason) throws Exception {
+        mockMvc.perform(get(IMPORTS_URL))
+                .andExpect(jsonPath("$.content[0].failureReason").value(reason));
     }
 
     private void importOneRow(String batchRef, String reference) throws ImportException {
