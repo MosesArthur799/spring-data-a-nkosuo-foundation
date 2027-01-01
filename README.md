@@ -47,7 +47,7 @@ src/
 ├── main/
 │   ├── java/com/nkosuo/foundation/
 │   │   ├── bootstrap/
-│   │   │   ├── DataSeeder.java
+│   │   │   ├── DataSeeder.java                 ✎ (exact amounts)
 │   │   │   └── StagingSimulation.java
 │   │   ├── config/
 │   │   │   ├── AuditingConfig.java             ★
@@ -62,7 +62,7 @@ src/
 │   │   │   ├── ImportRow.java                  ✎ (exact amounts)
 │   │   │   └── ImportView.java                 ★
 │   │   ├── exception/
-│   │   │   └── ImportException.java
+│   │   │   └── ImportException.java            ✎ (keeps the cause)
 │   │   ├── model/
 │   │   │   ├── Donation.java                   ✎ (unique reference, exact amount, who recorded it)
 │   │   │   ├── Donor.java
@@ -204,14 +204,14 @@ group by d1_0.id, d1_0.name
 order by d1_0.id
 ```
 
-- The latest fixes (who ran an import, exact amounts, the clash between two imports, and saving the success with the money) are proved by `ImportRulesTest` and `ImportHistoryTest`. They have no separate logs.
+- The latest fixes (who ran an import, exact amounts, the clash between two imports, and saving the success with the money) are proved by `ImportRulesTest` and `ImportHistoryTest`. They have no separate before logs; `final-test-run.log` shows them passing.
 - `before-staging.log`, `donor-list.log` and `view-off.log` are the logs used in the diagnosis.
 - `redis-check.log` and `redis-keys.log` come from the app running with a real Redis: two dashboard reads, one query, and the key with its seconds left.
 - Every query is printed twice in the logs, so 2 matching lines mean 1 query.
 
 ## 8. Tests
 
-**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **34 tests, 0 failures, 0 errors, 0 skipped**.
+**Results:** the last Maven run (JDK 27, 2027-01-01) recorded **34 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
 
 | Test class | Tests | What it proves |
 |---|---|---|
