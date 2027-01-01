@@ -1,0 +1,55 @@
+package com.nkosuo.foundation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.nkosuo.foundation.dto.ImportRow;
+import com.nkosuo.foundation.exception.ImportException;
+import com.nkosuo.foundation.service.DashboardService;
+import com.nkosuo.foundation.service.ImportService;
+import jakarta.persistence.EntityManagerFactory;
+import java.util.List;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+// An in-memory cache, so the test needs no Redis. Its own database, so the imported
+// donation does not change the totals that other tests check.
+@SpringBootTest(properties = {
+    "spring.cache.type=simple",
+    "spring.datasource.url=jdbc:h2:mem:dashboard-cache;DB_CLOSE_DELAY=-1"
+})
+class DashboardCacheTest {
+
+    private static final long DONOR_ID = 2L;
+
+    @Autowired
+    private DashboardService dashboard;
+
+    @Autowired
+    private ImportService importer;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
+    @Test
+    void secondReadDoesNotQueryTheDatabase() {
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        dashboard.summary();
+        statistics.clear();
+
+        dashboard.summary();
+
+        assertThat(statistics.getPrepareStatementCount()).isZero();
+    }
+
+    @Test
+    void successfulImportShowsOnTheNextRead() throws ImportException {
+        dashboard.summary();
+
+        importer.importBatch("BATCH-GOOD", List.of(new ImportRow(DONOR_ID, 50, "CACHE-1")));
+
+        assertThat(dashboard.summary()).contains("Bediako Fund 1: 5 donations, total 1050.0");
+    }
+}
