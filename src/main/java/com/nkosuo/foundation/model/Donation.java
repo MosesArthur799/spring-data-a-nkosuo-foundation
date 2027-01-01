@@ -13,6 +13,7 @@ public class Donation {
     private Donor donor;
 
     private double amount;
+    @Column(unique = true)
     private String reference;
     private LocalDate date;
 
