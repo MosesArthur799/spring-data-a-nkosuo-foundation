@@ -24,13 +24,19 @@ public class ImportAudit {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private String batchRef;
+
     private int rowCount;
+
+    @Column(nullable = false)
     private String status;
+
+    @Column(nullable = false, updatable = false)
     private LocalDateTime startedAt;
 
     @CreatedBy
-    @Column(updatable = false)
+    @Column(nullable = false, updatable = false)
     private String importedBy;
 
     @Column(length = MAX_REASON_LENGTH)

@@ -1,6 +1,7 @@
 package com.nkosuo.foundation.service;
 
 import com.nkosuo.foundation.dto.ImportRow;
+import com.nkosuo.foundation.dto.ImportRun;
 import com.nkosuo.foundation.exception.ImportException;
 import com.nkosuo.foundation.model.Donation;
 import com.nkosuo.foundation.model.Donor;
@@ -32,11 +33,11 @@ public class DonationBatchService {
     // ImportException is checked, so without rollbackFor Spring would commit the earlier rows.
     // The success is recorded here so that it commits together with the money, or not at all.
     @Transactional(rollbackFor = ImportException.class)
-    public void saveAll(Long auditId, List<ImportRow> rows) throws ImportException {
+    public void saveAll(ImportRun run, List<ImportRow> rows) throws ImportException {
         for (ImportRow row : rows) {
             save(row);
         }
-        audits.recordSuccess(auditId);
+        audits.recordSuccess(run);
     }
 
     private void save(ImportRow row) throws ImportException {

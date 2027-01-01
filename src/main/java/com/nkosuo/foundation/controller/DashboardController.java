@@ -1,5 +1,6 @@
 package com.nkosuo.foundation.controller;
 
+import com.nkosuo.foundation.dto.DonorTotal;
 import com.nkosuo.foundation.service.DashboardService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +18,7 @@ public class DashboardController {
     }
 
     @GetMapping
-    public List<String> summary() {
+    public List<DonorTotal> summary() {
         return dashboard.summary();
     }
 }

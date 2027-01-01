@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 
 import com.nkosuo.foundation.dto.ImportRow;
+import com.nkosuo.foundation.dto.ImportRun;
 import com.nkosuo.foundation.exception.ImportException;
 import com.nkosuo.foundation.model.Donation;
 import com.nkosuo.foundation.model.ImportAudit;
@@ -102,10 +103,12 @@ class ImportRulesTest {
     @Test
     void donationsAreNotKeptWhenTheSuccessCannotBeRecorded() {
         List<ImportRow> rows = List.of(new ImportRow(DONOR_ID, 10, "RULES-4"));
+        ImportRun runWithNoAudit = new ImportRun(MISSING_AUDIT_ID, "RULES-NO-AUDIT");
         long donationsBefore = donations.count();
 
-        assertThatThrownBy(() -> donationBatches.saveAll(MISSING_AUDIT_ID, rows))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> donationBatches.saveAll(runWithNoAudit, rows))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("RULES-NO-AUDIT");
 
         assertThat(donations.count()).isEqualTo(donationsBefore);
     }

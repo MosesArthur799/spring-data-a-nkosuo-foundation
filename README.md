@@ -27,7 +27,7 @@ The Spring Data JPA persistence layer (Spring Boot 4.1, JDK 21) for a charity's 
 | 5 | The donor list had no paging and queried once per donor | They never open it | 120 donors, 121 queries | 20 donors, 2 queries |
 | 6 | Open-in-view hid the lazy loading in the donor list | They never open a page | On | Off |
 
-Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 37.
+Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 43.
 
 **Why the audit record vanished.** The starter kept the audit record and the donations in one transaction, so they shared one fate. Which fate depended on the kind of error:
 
@@ -48,18 +48,20 @@ src/
 │   ├── java/com/nkosuo/foundation/
 │   │   ├── bootstrap/
 │   │   │   ├── DataSeeder.java                 ✎ (exact amounts)
-│   │   │   └── StagingSimulation.java
+│   │   │   └── StagingSimulation.java          ✎ (uses the logger)
 │   │   ├── config/
 │   │   │   ├── AuditingConfig.java             ★
-│   │   │   └── CacheConfig.java                ★
+│   │   │   ├── CacheConfig.java                ★
+│   │   │   └── ImportProperties.java           ★
 │   │   ├── controller/
-│   │   │   ├── DashboardController.java
+│   │   │   ├── DashboardController.java        ✎ (returns fields, not sentences)
 │   │   │   ├── DonorController.java            ✎ (one page at a time)
 │   │   │   └── ImportHistoryController.java    ★
 │   │   ├── dto/
 │   │   │   ├── DonorTotal.java                 ★
 │   │   │   ├── DonorView.java
 │   │   │   ├── ImportRow.java                  ✎ (exact amounts)
+│   │   │   ├── ImportRun.java                  ★
 │   │   │   └── ImportView.java                 ★
 │   │   ├── exception/
 │   │   │   └── ImportException.java            ✎ (keeps the cause)
@@ -78,6 +80,7 @@ src/
 │   │   │   ├── ImportAuditService.java         ★
 │   │   │   ├── ImportHistoryService.java       ★
 │   │   │   ├── ImportService.java              ✎ (audit and donations split, clears the cache)
+│   │   │   ├── PageSettings.java               ★
 │   │   │   └── SearchService.java              ✎ (bound parameter, no email or notes)
 │   │   └── DonationsApplication.java
 │   └── resources/
@@ -91,10 +94,12 @@ src/
     │   ├── DonorListTest.java                  ★
     │   ├── DonorSearchTest.java                ★
     │   ├── ImportHistoryTest.java              ★
+    │   ├── ImportPropertiesTest.java           ★
     │   ├── ImportRollbackTest.java             ★
     │   ├── ImportRulesTest.java                ★
+    │   ├── ImportServiceTest.java              ★
     │   ├── OpenInViewTest.java                 ★
-    │   └── PersistenceTests.java
+    │   └── PersistenceTests.java               ✎ (checks the saved donations)
     └── resources/config/
         └── application.properties              ★
 ```
@@ -105,7 +110,7 @@ src/
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/api/dashboard` | One line per donor, with the number of donations and the total |
+| GET | `/api/dashboard` | For each donor: `donorName`, `donationCount` and `totalAmount` |
 | GET | `/api/donors?page=0` | 20 donors per page, sorted by id |
 | GET | `/api/imports?page=0` | 20 imports per page, newest first, with who ran it and the reason if it failed |
 
@@ -126,7 +131,7 @@ Pages start from 0, and a negative page gets a 400. `/api/donors` used to return
 | A method that calls another method in its own class skips Spring's proxy, so no new transaction opens | Two classes, `ImportAuditService` and `DonationBatchService`, called from `ImportService`. |
 | `ImportException` is a checked exception, and by default Spring commits when one is thrown | `rollbackFor = ImportException.class` on `DonationBatchService.saveAll`. |
 | The money and the word `SUCCEEDED` must never disagree | `recordSuccess` joins the donations' transaction (`MANDATORY`), so both are saved or neither is. |
-| The foundation must be able to say who recorded a donation | Spring Data fills in `@CreatedBy` on every import and donation. There is no login yet, so it is the account that runs the app, or the name given with `--imports.run-by`. |
+| The foundation must be able to say who recorded a donation | Spring Data fills in `@CreatedBy` on every import and donation. There is no login yet, so it is the account that runs the app, or the name given with `--imports.run-by`. The app does not start if that name is blank. |
 | `double` cannot hold every amount exactly | `BigDecimal`, with 2 decimals in the database. An amount that is missing, 0, negative or has more than 2 decimals is refused. |
 | Two imports can check the same reference at the same moment, and both find nothing | A unique rule in the database, because every save goes through it. The check in Java stays, and the import that loses the race gets the same clear message. |
 | The dashboard is read on every refresh, but changes only after an import | One grouped query, cached in Redis and cleared after a successful import. |
@@ -143,7 +148,7 @@ If something goes wrong, the figures can be old for **at most 10 minutes**. This
 - Redis was down when the import tried to clear the cache
 - someone changed the database directly, without using the import
 - the app stopped after the donations were saved but before the cache was cleared
-- someone opened the dashboard at the very moment an import was finishing, and the old figures were saved just after the cache was cleared
+- someone opened the dashboard at the very moment an import was finishing, and the old figures were saved just after the cache was cleared. Clearing the cache before the import as well would not help: more people would then read the old figures from the database while the import runs, and save them again
 
 After 10 minutes Redis removes the figures by itself. If Redis is down, the dashboard still works and reads from the database, and a warning is logged.
 
@@ -211,20 +216,22 @@ order by d1_0.id
 
 ## 8. Tests
 
-**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **37 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
+**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **43 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
 
 | Test class | Tests | What it proves |
 |---|---|---|
-| `PersistenceTests` | 2 | The team's original tests, unchanged |
+| `PersistenceTests` | 2 | The team's original tests. The import test now also checks that both donations were saved |
 | `ImportRollbackTest` | 2 | A failed import leaves no donations behind, and its audit record stays as `FAILED` |
 | `DashboardQueryTest` | 2 | The totals are right, and they come from one query |
 | `DonorListTest` | 4 | 20 donors and 2 queries; page 1 starts at donor 21; a negative page gets a 400 |
 | `OpenInViewTest` | 1 | Open-in-view is off |
 | `DonorSearchTest` | 3 | A name finds its donors; typed SQL finds nobody; no email or notes in the results |
-| `DashboardCacheTest` | 2 | The second read makes no query; a successful import shows on the next read |
-| `CacheOutageTest` | 3 | With Redis down: the dashboard answers, a saved import is not reported as failed, and the failed clear is logged |
+| `DashboardCacheTest` | 3 | The second read makes no query; a successful import shows on the next read; the figures can be stored in Redis and read back |
+| `CacheOutageTest` | 3 | With Redis down: the dashboard answers, a saved import is not reported as failed, and a new import still shows, with the failed clear logged |
 | `DonationReferenceTest` | 1 | The database refuses a repeated reference |
 | `ImportRulesTest` | 11 | Bad amounts and rows with no reference are refused; cents are exact; a donation says who recorded it; two imports that clash get a clear message; no money is saved without its success record |
+| `ImportServiceTest` | 1 | If the audit fails as well, the first error is still the one reported |
+| `ImportPropertiesTest` | 4 | The app does not start with a blank or very long name for "who ran it" |
 | `ImportHistoryTest` | 6 | Newest first; who ran the import; a failed import is listed; the reason for a repeated donation, an unknown donor and an unexpected error |
 
 **Test note**
@@ -246,7 +253,7 @@ order by d1_0.id
 Needs JDK 21 or later and Maven. Docker is needed only for Redis. The same commands work in Git Bash and PowerShell.
 
 ```bash
-mvn test                    # runs all 37 tests
+mvn test                    # runs all 43 tests
 docker compose up -d        # starts Redis
 mvn spring-boot:run         # starts the app on http://localhost:8080
 ```
@@ -257,11 +264,18 @@ To see a failed import on the history page, start the app with the staging profi
 mvn spring-boot:run "-Dspring-boot.run.profiles=staging"
 ```
 
+To use a real database or Redis, set these environment variables. Without them, the app uses the in-memory database and a local Redis.
+
+| Variable | Default |
+|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | In-memory H2, `sa`, empty |
+| `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` |
+
 If port 8080 is busy, add `"-Dspring-boot.run.jvmArguments=-Dserver.port=8081"`.
 
 ## 11. Known limits
 
-- **No login:** "who ran it" is the account that runs the app, not a person who signed in, and anyone who can reach the app can open its pages. When a login is added, only `AuditingConfig` has to change.
+- **No login:** "who ran it" is the account that runs the app, not a person who signed in. Whoever starts the app can also type another name, and anyone who can reach the app can open its pages. When a login is added, only `AuditingConfig` has to change.
 - **The unique rule needs clean data:** a real database that already has repeated references must be cleaned first.
 - **No coverage report:** the tests cover each fix, but the coverage percentage has not been measured.
 - **No page calls the donor search yet.** It was made safe before anyone connects it.

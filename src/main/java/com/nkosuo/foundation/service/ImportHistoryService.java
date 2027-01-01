@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ImportHistoryService {
 
-    private static final int PAGE_SIZE = 20;
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "id");
 
     private final ImportAuditRepository audits;
@@ -22,7 +21,7 @@ public class ImportHistoryService {
 
     @Transactional(readOnly = true)
     public Page<ImportView> findPage(int pageNumber) {
-        return audits.findAll(PageRequest.of(pageNumber, PAGE_SIZE, NEWEST_FIRST))
+        return audits.findAll(PageRequest.of(pageNumber, PageSettings.PAGE_SIZE, NEWEST_FIRST))
                 .map(ImportView::from);
     }
 }

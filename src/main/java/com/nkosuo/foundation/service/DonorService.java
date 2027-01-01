@@ -11,8 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DonorService {
 
-    private static final int PAGE_SIZE = 20;
-
     // Without a fixed order, a donor could appear on two pages or on none.
     private static final Sort BY_ID = Sort.by("id");
 
@@ -24,6 +22,6 @@ public class DonorService {
 
     @Transactional(readOnly = true)
     public Page<DonorView> findPage(int pageNumber) {
-        return donors.findDonorViews(PageRequest.of(pageNumber, PAGE_SIZE, BY_ID));
+        return donors.findDonorViews(PageRequest.of(pageNumber, PageSettings.PAGE_SIZE, BY_ID));
     }
 }

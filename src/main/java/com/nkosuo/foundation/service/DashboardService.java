@@ -20,14 +20,7 @@ public class DashboardService {
 
     @Cacheable(DASHBOARD_CACHE)
     @Transactional(readOnly = true)
-    public List<String> summary() {
-        return donors.findDonorTotals().stream()
-                .map(this::describe)
-                .toList();
-    }
-
-    private String describe(DonorTotal donor) {
-        return donor.donorName() + ": " + donor.donationCount()
-                + " donations, total " + donor.totalAmount();
+    public List<DonorTotal> summary() {
+        return donors.findDonorTotals();
     }
 }

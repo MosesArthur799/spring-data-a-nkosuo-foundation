@@ -3,6 +3,7 @@ package com.nkosuo.foundation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.nkosuo.foundation.dto.DonorTotal;
 import com.nkosuo.foundation.dto.ImportRow;
 import com.nkosuo.foundation.exception.ImportException;
 import com.nkosuo.foundation.service.DashboardService;
@@ -25,6 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class CacheOutageTest {
 
     private static final long DONOR_ID = 2L;
+    private static final String DONOR_NAME = "Bediako Fund 1";
 
     @Autowired
     private DashboardService dashboard;
@@ -44,10 +46,20 @@ class CacheOutageTest {
     }
 
     @Test
-    void failedWipeIsLogged(CapturedOutput output) throws ImportException {
+    void importStillShowsWhenTheWipeFails(CapturedOutput output) throws ImportException {
+        long donationsBefore = donationCount();
+
         importer.importBatch("BATCH-OUTAGE-2", rowWith("OUTAGE-2"));
 
-        assertThat(output.getAll()).contains("Cache 'dashboard' failed to clear entries");
+        assertThat(donationCount()).isEqualTo(donationsBefore + 1);
+        assertThat(output.getAll()).contains("Cache 'dashboard' failed");
+    }
+
+    private long donationCount() {
+        return dashboard.summary().stream()
+                .filter(donor -> DONOR_NAME.equals(donor.donorName()))
+                .mapToLong(DonorTotal::donationCount)
+                .sum();
     }
 
     private List<ImportRow> rowWith(String reference) {

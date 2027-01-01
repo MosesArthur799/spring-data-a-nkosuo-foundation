@@ -7,6 +7,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -17,7 +18,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Entity
 @EntityListeners(AuditingEntityListener.class)
-@Table(name = "donations")
+@Table(
+        name = "donations",
+        indexes = @Index(name = "idx_donations_donor", columnList = "donor_id"))
 public class Donation {
 
     public static final int AMOUNT_DECIMALS = 2;
@@ -27,20 +30,21 @@ public class Donation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "donor_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "donor_id", nullable = false)
     private Donor donor;
 
-    @Column(precision = AMOUNT_DIGITS, scale = AMOUNT_DECIMALS)
+    @Column(nullable = false, precision = AMOUNT_DIGITS, scale = AMOUNT_DECIMALS)
     private BigDecimal amount;
 
-    @Column(unique = true)
+    @Column(nullable = false, unique = true)
     private String reference;
 
+    @Column(nullable = false)
     private LocalDate date;
 
     @CreatedBy
-    @Column(updatable = false)
+    @Column(nullable = false, updatable = false)
     private String recordedBy;
 
     protected Donation() {
