@@ -1,8 +1,11 @@
 package com.nkosuo.foundation.service;
 
+import static com.nkosuo.foundation.config.CacheConfig.DASHBOARD_CACHE;
+
 import com.nkosuo.foundation.dto.ImportRow;
 import com.nkosuo.foundation.exception.ImportException;
 import java.util.List;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,6 +20,8 @@ public class ImportService {
     }
 
     // Not @Transactional: the audit record must be kept even when the donations roll back.
+    // Evicts only after the donations have committed, and never when the import fails.
+    @CacheEvict(cacheNames = DASHBOARD_CACHE, allEntries = true)
     public void importBatch(String batchRef, List<ImportRow> rows) throws ImportException {
         Long auditId = audits.recordStart(batchRef, rows.size());
         try {
