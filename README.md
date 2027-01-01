@@ -27,11 +27,20 @@ The Spring Data JPA persistence layer (Spring Boot 4.1, JDK 21) for a charity's 
 | 5 | The donor list had no paging and queried once per donor | They never open it | 120 donors, 121 queries | 20 donors, 2 queries |
 | 6 | Open-in-view hid the lazy loading in the donor list | They never open a page | On | Off |
 
-Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 25.
+Money and the audit come first, because a charity's totals must be right for the auditors. The slow pages are annoying, but they never change the money. The seventh problem in the diagnosis is the weak tests: there were 2, now there are 34.
+
+**Why the audit record vanished.** The starter kept the audit record and the donations in one transaction, so they shared one fate. Which fate depended on the kind of error:
+
+| The bad row | Exception in the starter | What Spring did | Donations before it | Audit record |
+|---|---|---|---|---|
+| Repeated reference | `ImportException` (checked) | Committed | Stayed | Stayed, as `STARTED` |
+| Unknown donor | `IllegalArgumentException` (unchecked) | Rolled back | Removed | **Vanished** |
+
+The staging script only tries a repeated reference, so the diagnosis did not see the record vanish. An import with an unknown donor shows it. Now the record has its own transaction, so it stays in both cases.
 
 ## 3. Project structure
 
-New files are marked ★; changed starter files are marked ✎.
+New files are marked ★; changed starter files are marked ✎. Files where only the layout changed are not marked.
 
 ```
 src/
@@ -41,6 +50,7 @@ src/
 │   │   │   ├── DataSeeder.java
 │   │   │   └── StagingSimulation.java
 │   │   ├── config/
+│   │   │   ├── AuditingConfig.java             ★
 │   │   │   └── CacheConfig.java                ★
 │   │   ├── controller/
 │   │   │   ├── DashboardController.java
@@ -49,14 +59,14 @@ src/
 │   │   ├── dto/
 │   │   │   ├── DonorTotal.java                 ★
 │   │   │   ├── DonorView.java
-│   │   │   ├── ImportRow.java
+│   │   │   ├── ImportRow.java                  ✎ (exact amounts)
 │   │   │   └── ImportView.java                 ★
 │   │   ├── exception/
 │   │   │   └── ImportException.java
 │   │   ├── model/
-│   │   │   ├── Donation.java                   ✎ (unique reference)
+│   │   │   ├── Donation.java                   ✎ (unique reference, exact amount, who recorded it)
 │   │   │   ├── Donor.java
-│   │   │   └── ImportAudit.java                ✎ (status and failure reason)
+│   │   │   └── ImportAudit.java                ✎ (status, failure reason, who ran it)
 │   │   ├── repository/
 │   │   │   ├── DonationRepository.java
 │   │   │   ├── DonorRepository.java            ✎ (three queries added)
@@ -82,6 +92,7 @@ src/
     │   ├── DonorSearchTest.java                ★
     │   ├── ImportHistoryTest.java              ★
     │   ├── ImportRollbackTest.java             ★
+    │   ├── ImportRulesTest.java                ★
     │   ├── OpenInViewTest.java                 ★
     │   └── PersistenceTests.java
     └── resources/config/
@@ -96,16 +107,16 @@ src/
 |---|---|---|
 | GET | `/api/dashboard` | One line per donor, with the number of donations and the total |
 | GET | `/api/donors?page=0` | 20 donors per page, sorted by id |
-| GET | `/api/imports?page=0` | 20 imports per page, newest first, with the reason if one failed |
+| GET | `/api/imports?page=0` | 20 imports per page, newest first, with who ran it and the reason if it failed |
 
 Pages start from 0, and a negative page gets a 400. `/api/donors` used to return a plain list. It now returns `content` (the donors) and `page` (size, page number and totals).
 
 **The path of an import**
 
-1. `ImportService` asks `ImportAuditService` to save a record with the status `STARTED`, in its own transaction.
-2. `DonationBatchService` saves every donation in one transaction. A repeated reference or an unknown donor throws `ImportException`, and the whole batch rolls back.
+1. `ImportService` asks `ImportAuditService` to save a record with the status `STARTED` and who ran it, in its own transaction.
+2. `DonationBatchService` saves every donation in one transaction. A repeated reference, an unknown donor or a bad amount throws `ImportException`, and the whole batch rolls back.
 3. **If it failed**, the record is marked `FAILED` with the reason, a line is logged, and the error is passed on.
-4. **If it worked**, the record is marked `SUCCEEDED` and the dashboard cache is cleared.
+4. **If it worked**, the record is marked `SUCCEEDED` in the same transaction as the donations. Then the dashboard cache is cleared.
 
 ## 5. Key decisions and why
 
@@ -114,8 +125,10 @@ Pages start from 0, and a negative page gets a 400. `/api/donors` used to return
 | A failed import rolled back the audit record too | Two transactions. The audit uses `REQUIRES_NEW`, so it stays when the donations roll back. |
 | A method that calls another method in its own class skips Spring's proxy, so no new transaction opens | Two classes, `ImportAuditService` and `DonationBatchService`, called from `ImportService`. |
 | `ImportException` is a checked exception, and by default Spring commits when one is thrown | `rollbackFor = ImportException.class` on `DonationBatchService.saveAll`. |
-| An import must not say it succeeded before the money is saved | `ImportService` has no transaction of its own. It marks the record only after the donations commit. |
-| Two imports can check the same reference at the same moment, and both find nothing | A unique rule in the database, because every save goes through it. The check in Java stays, because it gives staff a clear message. |
+| The money and the word `SUCCEEDED` must never disagree | `recordSuccess` joins the donations' transaction (`MANDATORY`), so both are saved or neither is. |
+| The foundation must be able to say who recorded a donation | Spring Data fills in `@CreatedBy` on every import and donation. There is no login yet, so it is the account that runs the app, or the name given with `--imports.run-by`. |
+| `double` cannot hold every amount exactly | `BigDecimal`, with 2 decimals in the database. An amount that is missing, 0, negative or has more than 2 decimals is refused. |
+| Two imports can check the same reference at the same moment, and both find nothing | A unique rule in the database, because every save goes through it. The check in Java stays, and the import that loses the race gets the same clear message. |
 | The dashboard is read on every refresh, but changes only after an import | One grouped query, cached in Redis and cleared after a successful import. |
 | Redis can go down | The error is logged and the database answers instead. A good import is not reported as failed just because the cache could not be cleared. |
 | Spring sends a cache clear without waiting for the answer | `immediateWrites()`, so a failed clear is noticed and logged. |
@@ -129,6 +142,7 @@ If something goes wrong, the figures can be old for **at most 10 minutes**. This
 
 - Redis was down when the import tried to clear the cache
 - someone changed the database directly, without using the import
+- the app stopped after the donations were saved but before the cache was cleared
 - someone opened the dashboard at the very moment an import was finishing, and the old figures were saved just after the cache was cleared
 
 After 10 minutes Redis removes the figures by itself. If Redis is down, the dashboard still works and reads from the database, and a warning is logged.
@@ -151,6 +165,10 @@ So I recommend a new `giving_promise` table with the donor, the amount, the day 
 
 Each payment gets its own reference, such as `PROMISE-12-2027-02`. If the monthly job runs twice, the unique rule refuses the second one.
 
+- **A payment fails:** no donation is saved, so the totals stay right. The promise keeps the date and the reason, so staff can follow up.
+- **A donor pauses or stops:** the promise gets a status, `ACTIVE`, `PAUSED` or `ENDED`, and the job only collects active ones.
+- **A donor changes the amount:** the old promise ends and a new one starts, so the history stays true.
+
 ## 7. Evidence
 
 Each fix has a log of its test failing before the change, and a log of the tests passing after it, in `evidence/`.
@@ -169,13 +187,31 @@ Each fix has a log of its test failing before the change, and a log of the tests
 | Import history page | `import-history-before.log` | `import-history-after.log` |
 | Reason for a failure | `failure-reason-before.log` | `failure-reason-after.log` |
 
+**One dashboard refresh, before (121 queries).** The first query ran once, and the second ran once for each of the 120 donors:
+
+```sql
+select ... from donor d1_0
+select ... from donations d1_0 where d1_0.donor_id=?
+```
+
+**After (1 query):**
+
+```sql
+select d1_0.name, count(d2_0.id), coalesce(sum(d2_0.amount), 0.00)
+from donor d1_0
+left join donations d2_0 on d1_0.id=d2_0.donor_id
+group by d1_0.id, d1_0.name
+order by d1_0.id
+```
+
+- The latest fixes (who ran an import, exact amounts, the clash between two imports, and saving the success with the money) are proved by `ImportRulesTest` and `ImportHistoryTest`. They have no separate logs.
 - `before-staging.log`, `donor-list.log` and `view-off.log` are the logs used in the diagnosis.
 - `redis-check.log` and `redis-keys.log` come from the app running with a real Redis: two dashboard reads, one query, and the key with its seconds left.
 - Every query is printed twice in the logs, so 2 matching lines mean 1 query.
 
 ## 8. Tests
 
-**Results:** the last Maven run (JDK 27, 2027-01-01) recorded **25 tests, 0 failures, 0 errors, 0 skipped**.
+**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **34 tests, 0 failures, 0 errors, 0 skipped**.
 
 | Test class | Tests | What it proves |
 |---|---|---|
@@ -188,18 +224,19 @@ Each fix has a log of its test failing before the change, and a log of the tests
 | `DashboardCacheTest` | 2 | The second read makes no query; a successful import shows on the next read |
 | `CacheOutageTest` | 3 | With Redis down: the dashboard answers, a saved import is not reported as failed, and the failed clear is logged |
 | `DonationReferenceTest` | 1 | The database refuses a repeated reference |
-| `ImportHistoryTest` | 5 | Newest first; a failed import is listed; the reason for a repeated donation, an unknown donor and an unexpected error |
+| `ImportRulesTest` | 8 | Bad amounts are refused; cents are exact; a donation says who recorded it; two imports that clash get a clear message; no money is saved without its success record |
+| `ImportHistoryTest` | 6 | Newest first; who ran the import; a failed import is listed; the reason for a repeated donation, an unknown donor and an unexpected error |
 
 **Test note**
 
 - The tests do not need Docker. `DashboardCacheTest` uses a cache in memory, and `CacheOutageTest` points at a port where nothing is listening.
-- `CacheOutageTest` and `ImportHistoryTest` log warnings and one error on purpose; they are not failures.
+- `CacheOutageTest`, `ImportHistoryTest` and `ImportRulesTest` log warnings and one error on purpose; they are not failures.
 
 ## 9. The improvement: import history page
 
-`GET /api/imports` shows every import, newest first, with its batch, number of rows, status, time and the reason if it failed.
+`GET /api/imports` shows every import, newest first, with its batch, number of rows, status, time, who ran it and the reason if it failed.
 
-- If the problem is one we expect, such as a repeated donation or an unknown donor, staff see the exact reason.
+- If the problem is one we expect, such as a repeated donation, an unknown donor or a bad amount, staff see the exact reason.
 - For anything else they see a plain sentence, and the details go in the log. A technical message could show details of the database.
 
 **Why:** staff could not see whether an import had failed, or why, unless someone opened the database. Now they read the reason, fix the file and import it again, before the auditors find the gap.
@@ -209,7 +246,7 @@ Each fix has a log of its test failing before the change, and a log of the tests
 Needs JDK 21 or later and Maven. Docker is needed only for Redis. The same commands work in Git Bash and PowerShell.
 
 ```bash
-mvn test                    # runs all 25 tests
+mvn test                    # runs all 34 tests
 docker compose up -d        # starts Redis
 mvn spring-boot:run         # starts the app on http://localhost:8080
 ```
@@ -224,8 +261,7 @@ If port 8080 is busy, add `"-Dspring-boot.run.jvmArguments=-Dserver.port=8081"`.
 
 ## 11. Known limits
 
-- **No login:** the import history cannot show who ran an import, and anyone who can reach the app can open its pages.
-- **Amounts are stored as `double`**, as in the starter. Exact decimals would be safer for money.
+- **No login:** "who ran it" is the account that runs the app, not a person who signed in, and anyone who can reach the app can open its pages. When a login is added, only `AuditingConfig` has to change.
 - **The unique rule needs clean data:** a real database that already has repeated references must be cleaned first.
 - **No page calls the donor search yet.** It was made safe before anyone connects it.
 - **In memory:** the H2 database is empty again after a restart, and is filled with sample donors.
