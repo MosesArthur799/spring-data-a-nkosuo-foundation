@@ -40,6 +40,7 @@ public class DonationBatchService {
     }
 
     private void save(ImportRow row) throws ImportException {
+        checkReference(row);
         checkAmount(row);
         if (donations.existsByReference(row.reference())) {
             throw new ImportException(alreadyImported(row));
@@ -50,6 +51,14 @@ public class DonationBatchService {
         Donation donation = new Donation(row.amount(), row.reference(), LocalDate.now());
         donor.addDonation(donation);
         insert(donation, row);
+    }
+
+    // Without a reference, a repeated donation cannot be told apart from a new one.
+    private void checkReference(ImportRow row) throws ImportException {
+        if (row.reference() == null || row.reference().isBlank()) {
+            throw new ImportException("A row for donor " + row.donorId()
+                    + " with amount " + row.amount() + " has no reference");
+        }
     }
 
     private void checkAmount(ImportRow row) throws ImportException {

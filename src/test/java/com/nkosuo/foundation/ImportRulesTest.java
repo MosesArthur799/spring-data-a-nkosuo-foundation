@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +55,19 @@ class ImportRulesTest {
         assertThatThrownBy(() -> importRow("RULES-AMOUNT", amount, "RULES-1"))
                 .isInstanceOf(ImportException.class)
                 .hasMessageContaining("RULES-1");
+
+        assertThat(donations.count()).isEqualTo(donationsBefore);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "  ")
+    void rowWithNoReferenceIsRejectedAndNothingIsSaved(String reference) {
+        long donationsBefore = donations.count();
+
+        assertThatThrownBy(() -> importRow("RULES-NO-REFERENCE", BigDecimal.TEN, reference))
+                .isInstanceOf(ImportException.class)
+                .hasMessage("A row for donor 1 with amount 10 has no reference");
 
         assertThat(donations.count()).isEqualTo(donationsBefore);
     }
