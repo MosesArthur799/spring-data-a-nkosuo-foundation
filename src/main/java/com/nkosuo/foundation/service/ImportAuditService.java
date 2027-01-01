@@ -25,8 +25,8 @@ public class ImportAuditService {
         findAudit(auditId).markSucceeded();
     }
 
-    public void recordFailure(Long auditId) {
-        findAudit(auditId).markFailed();
+    public void recordFailure(Long auditId, String reason) {
+        findAudit(auditId).markFailed(reason);
     }
 
     private ImportAudit findAudit(Long auditId) {

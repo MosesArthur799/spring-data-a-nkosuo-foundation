@@ -4,7 +4,12 @@ import com.nkosuo.foundation.model.ImportAudit;
 import java.time.LocalDateTime;
 
 public record ImportView(
-        Long id, String batchRef, int rowCount, String status, LocalDateTime startedAt) {
+        Long id,
+        String batchRef,
+        int rowCount,
+        String status,
+        LocalDateTime startedAt,
+        String failureReason) {
 
     public static ImportView from(ImportAudit audit) {
         return new ImportView(
@@ -12,6 +17,7 @@ public record ImportView(
                 audit.getBatchRef(),
                 audit.getRowCount(),
                 audit.getStatus(),
-                audit.getStartedAt());
+                audit.getStartedAt(),
+                audit.getFailureReason());
     }
 }

@@ -35,7 +35,8 @@ public class DonationBatchService {
             throw new ImportException("Row " + row.reference() + " has already been imported");
         }
         Donor donor = donors.findById(row.donorId())
-                .orElseThrow(() -> new IllegalArgumentException("No donor " + row.donorId()));
+                .orElseThrow(() -> new ImportException("Row " + row.reference()
+                        + " has an unknown donor: " + row.donorId()));
         Donation donation = new Donation(row.amount(), row.reference(), LocalDate.now());
         donor.addDonation(donation);
         donations.save(donation);

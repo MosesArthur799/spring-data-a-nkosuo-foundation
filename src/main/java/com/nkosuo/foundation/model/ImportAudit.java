@@ -1,5 +1,6 @@
 package com.nkosuo.foundation.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,6 +14,7 @@ public class ImportAudit {
     private static final String STARTED = "STARTED";
     private static final String SUCCEEDED = "SUCCEEDED";
     private static final String FAILED = "FAILED";
+    private static final int MAX_REASON_LENGTH = 500;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,6 +24,9 @@ public class ImportAudit {
     private int rowCount;
     private String status;
     private LocalDateTime at;
+
+    @Column(length = MAX_REASON_LENGTH)
+    private String failureReason;
 
     protected ImportAudit() {
     }
@@ -41,8 +46,9 @@ public class ImportAudit {
         status = SUCCEEDED;
     }
 
-    public void markFailed() {
+    public void markFailed(String reason) {
         status = FAILED;
+        failureReason = reason;
     }
 
     public Long getId() {
@@ -63,5 +69,9 @@ public class ImportAudit {
 
     public LocalDateTime getStartedAt() {
         return at;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
     }
 }
