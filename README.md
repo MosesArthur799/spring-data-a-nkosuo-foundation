@@ -216,7 +216,7 @@ order by d1_0.id
 
 ## 8. Tests
 
-**Results:** the last Maven run (JDK 21, 2027-01-01) recorded **44 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
+**Results:** the last Maven run (JDK 27, 2027-01-01) recorded **44 tests, 0 failures, 0 errors, 0 skipped**. The log is `evidence/final-test-run.log`.
 
 | Test class | Tests | What it proves |
 |---|---|---|
@@ -264,7 +264,7 @@ To see a failed import on the history page, start the app with the staging profi
 mvn spring-boot:run "-Dspring-boot.run.profiles=staging"
 ```
 
-To use a real database or Redis, set these environment variables. Without them, the app uses the in-memory database and a local Redis.
+To use another H2 database or Redis server, set these environment variables. Another kind of database, such as PostgreSQL, also needs its driver in `pom.xml`. If they are not set, the app uses the in-memory database and a local Redis.
 
 | Variable | Default |
 |---|---|
