@@ -1,13 +1,13 @@
 package com.nkosuo.foundation.bootstrap;
+
 import com.nkosuo.foundation.dto.ImportRow;
 import com.nkosuo.foundation.service.DashboardService;
 import com.nkosuo.foundation.service.ImportService;
+import java.util.List;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 // Run with:  mvn spring-boot:run -Dspring-boot.run.profiles=staging
 // This reproduces what fails in staging. Watch the SQL log while it runs.
