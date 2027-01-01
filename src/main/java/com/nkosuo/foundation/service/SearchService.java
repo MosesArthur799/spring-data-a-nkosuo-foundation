@@ -1,21 +1,22 @@
 package com.nkosuo.foundation.service;
-import com.nkosuo.foundation.model.Donor;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import org.springframework.stereotype.Service;
 
+import com.nkosuo.foundation.dto.DonorView;
+import com.nkosuo.foundation.repository.DonorRepository;
 import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SearchService {
 
-    @PersistenceContext
-    private EntityManager em;
+    private final DonorRepository donors;
 
-    // Find donors whose name contains the given text.
-    @SuppressWarnings("unchecked")
-    public List<Donor> searchByName(String q) {
-        String sql = "SELECT * FROM donor WHERE name LIKE '%" + q + "%'";
-        return em.createNativeQuery(sql, Donor.class).getResultList();
+    public SearchService(DonorRepository donors) {
+        this.donors = donors;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DonorView> searchByName(String text) {
+        return donors.searchDonorViewsByName(text);
     }
 }

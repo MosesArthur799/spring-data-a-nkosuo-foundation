@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DonorRepository extends JpaRepository<Donor, Long> {
 
@@ -29,4 +30,14 @@ public interface DonorRepository extends JpaRepository<Donor, Long> {
             """,
             countQuery = "select count(donor) from Donor donor")
     Page<DonorView> findDonorViews(Pageable pageable);
+
+    // locate, not like, so a typed % or _ is ordinary text and not a wildcard.
+    @Query("""
+            select new com.nkosuo.foundation.dto.DonorView(
+                donor.id, donor.name, size(donor.donations))
+            from Donor donor
+            where locate(:text, donor.name) > 0
+            order by donor.id
+            """)
+    List<DonorView> searchDonorViewsByName(@Param("text") String text);
 }
